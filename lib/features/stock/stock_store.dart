@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:sembast/sembast.dart';
+import 'package:stockmix/core/ads/ad_service.dart';
 import 'package:uuid/uuid.dart';
 
 String newId() => const Uuid().v4();
@@ -444,6 +445,7 @@ class StockStore extends ChangeNotifier {
   bool showItemLabels = false;
   List<String> itemLabels = [];
   String? languageCode;
+  bool showAds = true;
 
   Locale? get locale =>
       (languageCode != null && languageCode != 'system' && languageCode!.trim().isNotEmpty)
@@ -501,6 +503,7 @@ class StockStore extends ChangeNotifier {
     'showItemLabels': showItemLabels,
     'itemLabels': itemLabels,
     'languageCode': languageCode,
+    'showAds': showAds,
   };
 
   void _restore(Map<String, dynamic> data) {
@@ -541,6 +544,8 @@ class StockStore extends ChangeNotifier {
       (data['itemLabels'] as List? ?? const []).whereType<String>(),
     );
     languageCode = data['languageCode'];
+    showAds = data['showAds'] ?? true;
+    AdService.adsEnabled = showAds;
   }
 
   Future<T> _commit<T>(T Function() change) async {
@@ -702,6 +707,7 @@ class StockStore extends ChangeNotifier {
     bool? showLabels,
     Iterable<String>? labels,
     String? languageCode,
+    bool? showAds,
   }) => _commit(() {
     if (storeName != null && storeName.trim().isNotEmpty) {
       shop = storeName.trim();
@@ -718,6 +724,10 @@ class StockStore extends ChangeNotifier {
     if (showLabels != null) showItemLabels = showLabels;
     if (labels != null) itemLabels = cleanItemLabels(labels);
     if (languageCode != null) this.languageCode = languageCode;
+    if (showAds != null) {
+      this.showAds = showAds;
+      AdService.adsEnabled = showAds;
+    }
   });
 
   Future<void> setLanguage(String? code) => _commit(() {

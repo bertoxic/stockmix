@@ -10,7 +10,6 @@ import 'package:stockmix/l10n/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AdService.initialize();
   try {
     final StockStore store;
     if (const bool.fromEnvironment('DEMO')) {
@@ -19,6 +18,11 @@ Future<void> main() async {
       await store.settings('The Corner Store', 'USD');
     } else {
       store = await StockStore.open(await openStockDatabase());
+    }
+    if (store.showAds) {
+      await AdService.initialize(enabled: true);
+    } else {
+      AdService.adsEnabled = false;
     }
     runApp(StockmixApp(store: store));
   } catch (_) {

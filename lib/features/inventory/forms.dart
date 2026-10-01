@@ -311,7 +311,7 @@ class _ProductFormState extends State<ProductForm> {
       text: p == null ? '' : (p.price / 100).toStringAsFixed(2),
     );
     cost = TextEditingController(
-      text: p == null ? '0' : (p.cost / 100).toStringAsFixed(2),
+      text: p == null || p.cost == 0 ? '' : (p.cost / 100).toStringAsFixed(2),
     );
     quantity = TextEditingController(text: '0');
     threshold = TextEditingController(text: '${p?.threshold ?? 5}');
@@ -396,11 +396,17 @@ class _ProductFormState extends State<ProductForm> {
     }
   }
 
+  String? optionalMoney(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    return money(value);
+  }
+
   bool get _isSellingAtLoss {
     try {
       final p = parseMoney(price.text);
+      if (cost.text.trim().isEmpty) return false;
       final c = parseMoney(cost.text);
-      return c > p;
+      return c > 0 && c > p;
     } catch (_) {
       return false;
     }
@@ -494,7 +500,7 @@ class _ProductFormState extends State<ProductForm> {
               : category.text.trim(),
           barcode: code.text.trim(),
           price: parseMoney(price.text),
-          cost: parseMoney(cost.text),
+          cost: cost.text.trim().isEmpty ? 0 : parseMoney(cost.text),
           opening: widget.product?.opening ?? int.parse(quantity.text),
           threshold: int.parse(threshold.text),
           unit: unit.text.trim().isEmpty ? 'pcs' : unit.text.trim(),
@@ -758,9 +764,10 @@ class _ProductFormState extends State<ProductForm> {
                         decimal: true,
                       ),
                       decoration: InputDecoration(
-                        labelText: context.l10n.costPriceLabel,
+                        labelText: '${context.l10n.costPriceLabel} (optional)',
+                        hintText: context.l10n.costPriceHint,
                       ),
-                      validator: money,
+                      validator: optionalMoney,
                     ),
                   ),
                 ],

@@ -2983,6 +2983,17 @@ Future<void> showSaleTransactionDetails(
     0,
     (sum, m) => sum + store.saleTotal(m),
   );
+  final returnRef =
+      first.reference.isNotEmpty ? 'ret-${first.reference}' : '';
+  final totalRefunded = returnRef.isNotEmpty
+      ? store.movements
+          .where((m) => m.reference == returnRef && m.type == 'Return refund')
+          .fold<int>(0, (sum, m) => sum + m.price)
+      : 0;
+  final hasReturns =
+      saleGroup.any((m) => store.returnedQuantity(m) > 0);
+  final isFullyReturned =
+      hasReturns && saleGroup.every((m) => store.returnableQuantity(m) <= 0);
 
   final action = await showModalBottomSheet<String>(
     context: context,
@@ -2996,9 +3007,21 @@ Future<void> showSaleTransactionDetails(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Tag('Customer Purchase'),
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Tag('Customer Purchase'),
+                      if (isFullyReturned)
+                        const Tag('REFUNDED', color: rust)
+                      else if (hasReturns)
+                        const Tag('PARTIALLY RETURNED', color: rust),
+                    ],
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.close, size: 20),
                   onPressed: () => Navigator.pop(sheetCtx),
@@ -3030,9 +3053,12 @@ Future<void> showSaleTransactionDetails(
                         children: [
                           Text(
                             m.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
+                              decoration: store.returnableQuantity(m) == 0 && store.returnedQuantity(m) > 0
+                                  ? TextDecoration.lineThrough
+                                  : null,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -3043,6 +3069,17 @@ Future<void> showSaleTransactionDetails(
                               color: sheetCtx.stockMuted,
                             ),
                           ),
+                          if (store.returnedQuantity(m) > 0) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '${store.returnedQuantity(m)} returned${store.returnableQuantity(m) == 0 ? ' (Fully returned)' : ''}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: sheetCtx.stockRust,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -3066,22 +3103,69 @@ Future<void> showSaleTransactionDetails(
             ],
             const Divider(),
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Total paid',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                Text(
-                  money(store, totalMoney),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
+            if (hasReturns && totalRefunded > 0) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Original paid',
+                    style: TextStyle(color: sheetCtx.stockMuted, fontSize: 13),
                   ),
-                ),
-              ],
-            ),
+                  Text(
+                    money(store, totalMoney),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Refunded',
+                    style: TextStyle(color: sheetCtx.stockRust, fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  Text(
+                    '−${money(store, totalRefunded)}',
+                    style: TextStyle(color: sheetCtx.stockRust, fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Net total',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  Text(
+                    money(store, totalMoney - totalRefunded),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
+                  ),
+                ],
+              ),
+            ] else ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Total paid',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  Text(
+                    money(store, totalMoney),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (first.reference.isNotEmpty) ...[
               const SizedBox(height: 16),
               SelectableText(
@@ -3252,6 +3336,12 @@ class MovementTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = movement;
+    final returnedQty = store.returnedQuantity(m);
+    final returnableQty = store.returnableQuantity(m);
+    final isFullyReturned =
+        m.type == 'Sale' && returnedQty > 0 && returnableQty <= 0;
+    final isPartiallyReturned =
+        m.type == 'Sale' && returnedQty > 0 && returnableQty > 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -3314,13 +3404,26 @@ class MovementTile extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 13,
-                  color: m.type.startsWith('Return') ? context.stockRust : null,
+                  color: (m.type.startsWith('Return') || isFullyReturned)
+                      ? context.stockRust
+                      : null,
+                  decoration:
+                      isFullyReturned ? TextDecoration.lineThrough : null,
                 ),
               ),
               if (m.type == 'Sale')
                 Text(
-                  '${m.saleQuantity ?? -m.delta} ${m.saleUnit ?? 'unit'} sold',
-                  style: TextStyle(fontSize: 10, color: context.stockMuted),
+                  isFullyReturned
+                      ? 'Fully returned'
+                      : isPartiallyReturned
+                      ? 'Partially returned'
+                      : '${m.saleQuantity ?? -m.delta} ${m.saleUnit ?? 'unit'} sold',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: (isFullyReturned || isPartiallyReturned)
+                        ? context.stockRust
+                        : context.stockMuted,
+                  ),
                 )
               else if (m.type == 'Return restock')
                 Text(
@@ -3347,9 +3450,21 @@ class MovementTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Tag(m.type),
+                          Expanded(
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Tag(m.type),
+                                if (isFullyReturned)
+                                  const Tag('REFUNDED', color: rust)
+                                else if (isPartiallyReturned)
+                                  const Tag('PARTIALLY RETURNED', color: rust),
+                              ],
+                            ),
+                          ),
                           IconButton(
                             icon: const Icon(Icons.close, size: 20),
                             onPressed: () => Navigator.pop(sheetCtx),
@@ -3374,7 +3489,24 @@ class MovementTile extends StatelessWidget {
                       ),
                       if (m.type == 'Sale') ...[
                         const SizedBox(height: 8),
-                        Text('Line total: ${money(store, store.saleTotal(m))}'),
+                        Text(
+                          'Line total: ${money(store, store.saleTotal(m))}',
+                          style: isFullyReturned
+                              ? const TextStyle(
+                                  decoration: TextDecoration.lineThrough,
+                                )
+                              : null,
+                        ),
+                        if (returnedQty > 0) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Returned: $returnedQty ${m.saleUnit ?? 'unit'}',
+                            style: const TextStyle(
+                              color: rust,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ],
                       const SizedBox(height: 8),
                       Text(
@@ -3423,22 +3555,24 @@ class MovementTile extends StatelessWidget {
                                 label: const Text('Share receipt'),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: rust,
-                                  foregroundColor: paper,
+                            if (returnableQty > 0) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: rust,
+                                    foregroundColor: paper,
+                                  ),
+                                  onPressed: () =>
+                                      Navigator.pop(sheetCtx, 'return'),
+                                  icon: const Icon(
+                                    Icons.replay_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Process return'),
                                 ),
-                                onPressed: () =>
-                                    Navigator.pop(sheetCtx, 'return'),
-                                icon: const Icon(
-                                  Icons.replay_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Process return'),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ] else ...[

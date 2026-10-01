@@ -26,6 +26,7 @@ class _StoreSettingsPageState extends State<StoreSettingsPage> {
   late bool _showStatistics;
   late bool _showExpiryField;
   late bool _showLabels;
+  late bool _showAds;
   late List<TextEditingController> _labelControllers;
   bool _saving = false;
 
@@ -66,6 +67,7 @@ class _StoreSettingsPageState extends State<StoreSettingsPage> {
     _showStatistics = store.showStoreStatistics;
     _showExpiryField = store.showExpiryDateField;
     _showLabels = store.showItemLabels;
+    _showAds = store.showAds;
     _labelControllers = List.generate(
       3,
       (index) => TextEditingController(
@@ -99,6 +101,7 @@ class _StoreSettingsPageState extends State<StoreSettingsPage> {
         showLabels: _showLabels,
         labels: _labelControllers.map((controller) => controller.text),
         languageCode: _language,
+        showAds: _showAds,
       );
       ScanFeedback.soundEnabled = _sound;
       ScanFeedback.hapticsEnabled = _haptics;
@@ -901,6 +904,46 @@ class _StoreSettingsPageState extends State<StoreSettingsPage> {
                     ),
                   ),
                 ],
+
+                const SizedBox(height: 24),
+
+                const Eyebrow('Advertisements'),
+                const SizedBox(height: 10),
+                Surface(
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: avocado.withAlpha(50),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.ad_units_outlined,
+                        color: context.stockInk,
+                        size: 20,
+                      ),
+                    ),
+                    title: const Text(
+                      'Display advertisements',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Disable during testing or development to ensure zero ad requests are made and avoid policy penalties.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.stockMuted,
+                      ),
+                    ),
+                    value: _showAds,
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _showAds = value),
+                  ),
+                ),
 
                 const SizedBox(height: 24),
 

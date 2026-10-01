@@ -18,15 +18,26 @@ class ReceiptLineItem {
   final int quantity;
   final int unitPrice;
   final String unitName;
+  final int returnedQuantity;
+  final String? returnedUnitName;
+  final int refundedAmount;
 
   const ReceiptLineItem({
     required this.product,
     required this.quantity,
     required this.unitPrice,
     required this.unitName,
+    this.returnedQuantity = 0,
+    this.returnedUnitName,
+    this.refundedAmount = 0,
   });
 
   int get total => unitPrice * quantity;
+  bool get hasReturn => returnedQuantity > 0;
+  bool get isFullyReturned =>
+      returnedQuantity >= quantity &&
+      (returnedUnitName == null || returnedUnitName == unitName);
+  bool get isPartiallyReturned => hasReturn && !isFullyReturned;
 }
 
 class ReceiptInvoicePage extends StatefulWidget {
@@ -37,6 +48,10 @@ class ReceiptInvoicePage extends StatefulWidget {
   final int totalAmount;
   final int discountAmount;
   final String? customerNote;
+  final int refundedAmount;
+  final bool isFullyReturned;
+  final bool isPartiallyReturned;
+  final DateTime? returnDate;
 
   const ReceiptInvoicePage({
     super.key,
@@ -47,7 +62,15 @@ class ReceiptInvoicePage extends StatefulWidget {
     required this.totalAmount,
     this.discountAmount = 0,
     this.customerNote,
+    this.refundedAmount = 0,
+    this.isFullyReturned = false,
+    this.isPartiallyReturned = false,
+    this.returnDate,
   });
+
+  bool get hasReturns =>
+      refundedAmount > 0 || isFullyReturned || isPartiallyReturned;
+  int get netTotal => (totalAmount - discountAmount) - refundedAmount;
 
   factory ReceiptInvoicePage.fromCart({
     required StockStore store,
@@ -94,10 +117,14 @@ class ReceiptInvoicePage extends StatefulWidget {
     required StockStore store,
     required Movement movement,
   }) {
-    final relatedMovements = movement.reference.isNotEmpty
+    final effectiveReference = movement.reference.startsWith('ret-')
+        ? movement.reference.substring(4)
+        : movement.reference;
+
+    final relatedMovements = effectiveReference.isNotEmpty
         ? store.movements
               .where(
-                (m) => m.reference == movement.reference && m.type == 'Sale',
+                (m) => m.reference == effectiveReference && m.type == 'Sale',
               )
               .toList()
         : <Movement>[];
@@ -106,14 +133,63 @@ class ReceiptInvoicePage extends StatefulWidget {
         ? relatedMovements
         : [movement];
 
+    final returnRef = effectiveReference.isNotEmpty
+        ? 'ret-$effectiveReference'
+        : '';
+    final returnMovements = returnRef.isNotEmpty
+        ? store.movements
+            .where(
+              (m) =>
+                  m.reference == returnRef &&
+                  m.type.startsWith('Return'),
+            )
+            .toList()
+        : <Movement>[];
+
+    final totalRefunded = returnMovements
+        .where((m) => m.type == 'Return refund')
+        .fold<int>(0, (sum, m) => sum + m.price);
+
+    final totalReturnedBase = movementsToUse.fold<int>(
+      0,
+      (sum, m) => sum + store.returnedQuantity(m),
+    );
+
+    final hasReturns = totalReturnedBase > 0 || returnMovements.isNotEmpty;
+    final isFullyReturned = movementsToUse.isNotEmpty &&
+        movementsToUse.every((m) => store.returnableQuantity(m) == 0 && store.returnedQuantity(m) > 0);
+    final isPartiallyReturned = hasReturns && !isFullyReturned;
+
+    DateTime? returnDate;
+    if (returnMovements.isNotEmpty) {
+      returnDate = DateTime.tryParse(returnMovements.last.at)?.toLocal();
+    }
+
     final list = movementsToUse.map((m) {
       final p = store.product(m.productId);
       final qty = m.saleQuantity ?? -m.delta;
+      final returnedBase = store.returnedQuantity(m);
+      final lineRefund = store.refundFor(m, returnedBase);
+
+      int displayReturnedQty = returnedBase;
+      String displayReturnedUnit = p.unit;
+      if (m.saleUnitMultiplier != null && m.saleUnitMultiplier! > 1) {
+        if (returnedBase % m.saleUnitMultiplier! == 0) {
+          displayReturnedQty = returnedBase ~/ m.saleUnitMultiplier!;
+          displayReturnedUnit = m.saleUnit ?? p.unit;
+        }
+      } else {
+        displayReturnedUnit = m.saleUnit ?? p.unit;
+      }
+
       return ReceiptLineItem(
         product: p,
         quantity: qty > 0 ? qty : 1,
         unitPrice: m.price,
         unitName: m.saleUnit ?? p.unit,
+        returnedQuantity: displayReturnedQty,
+        returnedUnitName: displayReturnedUnit,
+        refundedAmount: lineRefund,
       );
     }).toList();
 
@@ -123,8 +199,8 @@ class ReceiptInvoicePage extends StatefulWidget {
 
     return ReceiptInvoicePage(
       store: store,
-      reference: movement.reference.isNotEmpty
-          ? movement.reference
+      reference: effectiveReference.isNotEmpty
+          ? effectiveReference
           : movement.id,
       date: dt,
       items: list,
@@ -133,6 +209,10 @@ class ReceiptInvoicePage extends StatefulWidget {
       customerNote: movement.note.isNotEmpty && movement.note != 'Cash sale'
           ? movement.note
           : null,
+      refundedAmount: totalRefunded,
+      isFullyReturned: isFullyReturned,
+      isPartiallyReturned: isPartiallyReturned,
+      returnDate: returnDate,
     );
   }
 
@@ -146,6 +226,17 @@ class ReceiptInvoicePage extends StatefulWidget {
     buffer.writeln(store.shop.toUpperCase());
     buffer.writeln('Receipt #$shortRef');
     buffer.writeln('Date: ${DateFormat('d MMM yyyy, h:mm a').format(date)}');
+    if (isFullyReturned) {
+      buffer.writeln('STATUS: FULLY RETURNED / REFUNDED');
+      if (returnDate != null) {
+        buffer.writeln('Return Date: ${DateFormat('d MMM yyyy, h:mm a').format(returnDate!)}');
+      }
+    } else if (isPartiallyReturned) {
+      buffer.writeln('STATUS: PARTIALLY RETURNED');
+      if (returnDate != null) {
+        buffer.writeln('Return Date: ${DateFormat('d MMM yyyy, h:mm a').format(returnDate!)}');
+      }
+    }
     if (customerNote != null && customerNote!.trim().isNotEmpty) {
       buffer.writeln('Note: ${customerNote!.trim()}');
     }
@@ -155,12 +246,25 @@ class ReceiptInvoicePage extends StatefulWidget {
           '${item.quantity} ${item.unitName} · ${item.product.name.padRight(18)} ${money(store, item.total)}';
       buffer.writeln(line);
       buffer.writeln('   @ ${money(store, item.unitPrice)} / ${item.unitName}');
+      if (item.hasReturn) {
+        buffer.writeln('   [RETURNED: ${item.returnedQuantity} ${item.returnedUnitName ?? item.unitName}]');
+      }
     }
     buffer.writeln('--------------------------------');
     if (discountAmount > 0) {
       buffer.writeln('DISCOUNT: -${money(store, discountAmount)}');
     }
-    buffer.writeln('TOTAL: ${money(store, totalAmount)}');
+    if (refundedAmount > 0 || isFullyReturned || isPartiallyReturned) {
+      buffer.writeln('ORIGINAL TOTAL: ${money(store, totalAmount)}');
+      if (refundedAmount > 0) {
+        buffer.writeln('REFUNDED: -${money(store, refundedAmount)}');
+        buffer.writeln('NET TOTAL PAID: ${money(store, totalAmount - refundedAmount)}');
+      } else {
+        buffer.writeln('NET TOTAL PAID: ${money(store, totalAmount)}');
+      }
+    } else {
+      buffer.writeln('TOTAL: ${money(store, totalAmount)}');
+    }
     buffer.writeln('Payment: Cash');
     buffer.writeln('Items: ${items.fold(0, (a, b) => a + b.quantity)}');
     buffer.writeln('--------------------------------');
@@ -277,6 +381,10 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
     final customerNote = widget.customerNote;
     final shortRef = widget.shortRef;
     final totalUnits = items.fold(0, (a, b) => a + b.quantity);
+    final refundedAmount = widget.refundedAmount;
+    final isFullyReturned = widget.isFullyReturned;
+    final isPartiallyReturned = widget.isPartiallyReturned;
+    final hasReturns = isFullyReturned || isPartiallyReturned || refundedAmount > 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -362,17 +470,61 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
                                       ?.copyWith(color: context.stockMuted),
                                 ),
                                 const SizedBox(height: 12),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 6,
                                   children: [
                                     Tag('#$shortRef', color: context.stockInk),
-                                    const SizedBox(width: 8),
                                     Tag(context.l10n.paidCash, color: avocado),
+                                    if (isFullyReturned)
+                                      const Tag('REFUNDED', color: rust)
+                                    else if (isPartiallyReturned)
+                                      const Tag('PARTIALLY RETURNED', color: maple),
                                   ],
                                 ),
                               ],
                             ),
                           ),
+
+                          // Return alert banner if items returned
+                          if (hasReturns) ...[
+                            Container(
+                              margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: (isFullyReturned ? rust : maple).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: (isFullyReturned ? rust : maple).withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    isFullyReturned
+                                        ? Icons.replay_circle_filled_outlined
+                                        : Icons.replay_outlined,
+                                    size: 18,
+                                    color: isFullyReturned ? context.stockRust : maple,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      isFullyReturned
+                                          ? 'All items in this purchase were refunded & returned${widget.returnDate != null ? ' on ${DateFormat('d MMM yyyy').format(widget.returnDate!)}' : ''}.'
+                                          : 'Items in this purchase were partially returned${widget.returnDate != null ? ' on ${DateFormat('d MMM yyyy').format(widget.returnDate!)}' : ''}.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isFullyReturned ? context.stockRust : context.stockInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
 
                           // Meta info row
                           Container(
@@ -534,9 +686,12 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
                                            children: [
                                              Text(
                                                item.product.name,
-                                               style: const TextStyle(
+                                               style: TextStyle(
                                                  fontWeight: FontWeight.w700,
                                                  fontSize: 13,
+                                                 decoration: item.isFullyReturned
+                                                     ? TextDecoration.lineThrough
+                                                     : null,
                                                ),
                                                maxLines: 2,
                                                overflow: TextOverflow.ellipsis,
@@ -554,6 +709,19 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
                                                  ),
                                                ),
                                              ],
+                                             if (item.hasReturn) ...[
+                                               const SizedBox(height: 2),
+                                               Text(
+                                                 item.isFullyReturned
+                                                     ? 'Returned (${item.returnedQuantity} ${item.returnedUnitName ?? item.unitName})'
+                                                     : '${item.returnedQuantity} of ${item.quantity} ${item.returnedUnitName ?? item.unitName} returned',
+                                                 style: TextStyle(
+                                                   fontSize: 11,
+                                                   fontWeight: FontWeight.w600,
+                                                   color: context.stockRust,
+                                                 ),
+                                               ),
+                                             ],
                                            ],
                                          ),
                                        ),
@@ -562,9 +730,15 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
                                          child: Text(
                                            '${item.quantity} ${item.unitName}',
                                            overflow: TextOverflow.ellipsis,
-                                           style: const TextStyle(
+                                           style: TextStyle(
                                              fontWeight: FontWeight.w600,
                                              fontSize: 13,
+                                             decoration: item.isFullyReturned
+                                                 ? TextDecoration.lineThrough
+                                                 : null,
+                                             color: item.isFullyReturned
+                                                 ? context.stockMuted
+                                                 : null,
                                            ),
                                          ),
                                        ),
@@ -590,9 +764,15 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
                                            child: Text(
                                              money(store, item.total),
                                              textAlign: TextAlign.end,
-                                             style: const TextStyle(
+                                             style: TextStyle(
                                                fontWeight: FontWeight.w700,
                                                fontSize: 13,
+                                               decoration: item.isFullyReturned
+                                                   ? TextDecoration.lineThrough
+                                                   : null,
+                                               color: item.isFullyReturned
+                                                   ? context.stockMuted
+                                                   : null,
                                              ),
                                            ),
                                          ),
@@ -635,7 +815,9 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
                                      MainAxisAlignment.spaceBetween,
                                  children: [
                                    Text(
-                                     discountAmount > 0 ? context.l10n.subtotal : context.l10n.total,
+                                     discountAmount > 0
+                                         ? context.l10n.subtotal
+                                         : (hasReturns ? 'Original total' : context.l10n.total),
                                      style: TextStyle(
                                        color: context.stockMuted,
                                        fontSize: 13,
@@ -697,13 +879,38 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
                                    ),
                                  ],
                                ),
+                               if (hasReturns && refundedAmount > 0) ...[
+                                 const SizedBox(height: 6),
+                                 Row(
+                                   mainAxisAlignment:
+                                       MainAxisAlignment.spaceBetween,
+                                   children: [
+                                     Text(
+                                       'Refunded',
+                                       style: TextStyle(
+                                         color: context.stockRust,
+                                         fontSize: 13,
+                                         fontWeight: FontWeight.w600,
+                                       ),
+                                     ),
+                                     Text(
+                                       '−${money(store, refundedAmount)}',
+                                       style: TextStyle(
+                                         fontWeight: FontWeight.w700,
+                                         fontSize: 13,
+                                         color: context.stockRust,
+                                       ),
+                                     ),
+                                   ],
+                                 ),
+                               ],
                                const SizedBox(height: 14),
                                Row(
                                  mainAxisAlignment:
                                      MainAxisAlignment.spaceBetween,
                                  children: [
                                    Text(
-                                     context.l10n.totalPaid,
+                                     hasReturns ? 'Net total paid' : context.l10n.totalPaid,
                                      style: TextStyle(
                                        fontWeight: FontWeight.w800,
                                        fontSize: 16,
@@ -716,11 +923,13 @@ class _ReceiptInvoicePageState extends State<ReceiptInvoicePage> {
                                        fit: BoxFit.scaleDown,
                                        alignment: Alignment.centerRight,
                                        child: Text(
-                                         money(store, totalAmount),
+                                         money(store, hasReturns ? (totalAmount - refundedAmount) : totalAmount),
                                          style: TextStyle(
                                            fontWeight: FontWeight.w800,
                                            fontSize: 22,
-                                           color: context.stockInk,
+                                           color: (hasReturns && isFullyReturned && (totalAmount - refundedAmount) == 0)
+                                               ? context.stockRust
+                                               : context.stockInk,
                                            letterSpacing: -0.5,
                                          ),
                                        ),

@@ -43,6 +43,16 @@ class _NativeAdCardState extends State<NativeAdCard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!AdService.adsEnabled || !AdService.isSupported) {
+      if (_nativeAd != null || _isAdLoaded) {
+        _nativeAd?.dispose();
+        _nativeAd = null;
+        setState(() {
+          _isAdLoaded = false;
+        });
+      }
+      return;
+    }
     final brightness = Theme.of(context).brightness;
     if (_lastBrightness == null) {
       _lastBrightness = brightness;
@@ -55,7 +65,12 @@ class _NativeAdCardState extends State<NativeAdCard> {
   }
 
   void _loadAd(Brightness brightness) {
-    if (!AdService.isSupported) return;
+    if (!AdService.adsEnabled || !AdService.isSupported) {
+      _nativeAd?.dispose();
+      _nativeAd = null;
+      _isAdLoaded = false;
+      return;
+    }
 
     _nativeAd?.dispose();
     _nativeAd = null;
