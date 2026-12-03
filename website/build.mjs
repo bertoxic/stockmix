@@ -67,6 +67,18 @@ ${googleVerification}
 <script type="application/ld+json">${JSON.stringify(schema)}</script>${script}</head><body><a class="skip" href="#main">Skip to content</a>${header(path)}${body}${footer}</body></html>`;
 }
 const questions = items => items.map(([q,a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+function demoVideo({ id, title, description, asset, label }) {
+  return `<section class="wrap demo-video" id="${id}" aria-labelledby="${id}-heading">
+    <div>
+      <h2 id="${id}-heading">${safe(title)}</h2>
+      <p>${safe(description)}</p>
+    </div>
+    <video controls playsinline preload="none" width="960" height="540" poster="/assets/${asset}-poster.webp" aria-label="${safe(label)}">
+      <source src="/assets/${asset}.mp4" type="video/mp4">
+      <a href="/assets/${asset}.mp4">Open the demo video</a>
+    </video>
+  </section>`;
+}
 function cards(items) {
   return items.map(g => `<a class="card" href="${pathFor(g)}"><div class="card-image">${photo(g.photo,g.label + ' in the Stockmix app.', '(min-width: 880px) 360px, (min-width: 600px) 46vw, 94vw')}</div><div class="card-copy"><span class="category">${icon(g.icon)}${g.label}</span><h3>${g.title}</h3><p>${g.intro}</p><span class="read">Read guide</span></div></a>`).join('');
 }
@@ -87,9 +99,14 @@ const workflowRows = workflows.map(item => {
 }).join('');
 const home = `<main id="main"><section class="hero wrap"><div class="pitch"><p class="kicker"><span class="barcode" aria-hidden="true"></span> Offline inventory &amp; POS</p>
 <h1>Your shop,<br><em>in your pocket.</em></h1><p class="lede">Scan products, ring up sales, and know what’s on your shelves. Stockmix keeps your shop running from your Android phone, even offline.</p>
-<div class="actions">${button}<a class="text-link" href="#features">Explore features</a></div></div>
+<div class="actions">${button}<a class="text-link" href="#stockmix-demo">Watch the demo</a></div></div>
 <figure class="tour" aria-label="Stockmix product photos">${tour}<span class="focus tl" aria-hidden="true"></span><span class="focus tr" aria-hidden="true"></span><figcaption><span class="caption-icon">${icon('scan')}</span><span aria-live="polite" id="tour-caption">${guides[0].caption}</span><div class="dots" aria-label="Choose a product photo" role="group" hidden>${controls}</div></figcaption></figure></section>
 <div class="ribbon"><div class="wrap ribbon-inner">${smallLabel('offline','Works offline')}${smallLabel('scan','Barcode scanning')}${smallLabel('receipt','Digital receipts')}${smallLabel('chart','Sales reports')}</div></div>
+${demoVideo({
+  id: 'stockmix-demo', title: 'See a day at the counter.',
+  description: 'Watch Stockmix scan a product, record a sale, update stock, and show what needs reordering. 36 seconds.',
+  asset: 'stockmix-promo', label: 'Stockmix inventory and checkout demo'
+})}
 <section id="features" class="section wrap"><div class="section-title"><p class="kicker"><i></i> Inside Stockmix</p><h2>From opening stock<br>to <em>closing time.</em></h2><p>Follow a product from the shelf to a receipt, then see where the day’s money went.</p></div><div class="workflow-list">${workflowRows}</div></section>
 <section class="shop-types"><div class="wrap"><h2>For shops that sell <em>in person.</em></h2><div class="shop-grid">${shopTypes.map(([name,copy,href])=>`<article><h3>${href ? `<a href="${href}">${name}</a>` : name}</h3><p>${copy}</p></article>`).join('')}</div></div></section>
 <section id="guides" class="section wrap"><div class="section-title"><h2>Stockmix guides</h2><p>Set up inventory, run checkout, and review your daily sales with step-by-step instructions.</p></div><div class="cards">${cards(featuredGuides)}</div></section>
@@ -143,16 +160,11 @@ const pharmacyBody = `<main id="main" class="pharmacy-page">
       </div>
     </section>`).join('')}
   </div>
-  <section class="wrap pharmacy-demo" id="pharmacy-demo" aria-labelledby="pharmacy-demo-heading">
-    <div class="pharmacy-demo-copy">
-      <h2 id="pharmacy-demo-heading">See Stockmix at the pharmacy counter.</h2>
-      <p>A 23-second look at scanning a product, sharing a receipt, and checking what needs reordering.</p>
-    </div>
-    <video controls playsinline preload="none" width="960" height="540" poster="/assets/pharmacy-promo-poster.webp" aria-label="Stockmix pharmacy demo">
-      <source src="/assets/pharmacy-promo.mp4" type="video/mp4">
-      <a href="/assets/pharmacy-promo.mp4">Open the pharmacy demo video</a>
-    </video>
-  </section>
+  ${demoVideo({
+    id: 'pharmacy-demo', title: 'See Stockmix at the pharmacy counter.',
+    description: 'A 23-second look at scanning a product, sharing a receipt, and checking what needs reordering.',
+    asset: 'pharmacy-promo', label: 'Stockmix pharmacy demo'
+  })}
   <section class="faq"><div class="wrap faq-grid"><h2>Pharmacy <em>FAQ.</em></h2><div class="questions">${questions(pharmacy.faqs)}</div></div></section>
   <section class="cta wrap"><div class="cta-panel"><div><p class="kicker">${icon('phone')} Stockmix for Android</p><h2>Try it at one counter.</h2></div>${button}</div></section>
 </main>`;
