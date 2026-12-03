@@ -1,10 +1,13 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { faqs, guides, pharmacy, play, shopTypes, workflows } from './content.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const dist = join(root, 'dist');
+const siteCss = await readFile(join(root, 'assets', 'site.css'));
+const cssFilename = `site-${createHash('sha256').update(siteCss).digest('hex').slice(0, 12)}.css`;
 const host = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : '');
 if (process.env.VERCEL_ENV === 'production' && !host) {
@@ -60,7 +63,7 @@ ${googleVerification}
 <meta property="og:type" content="${path.startsWith('/guides/') ? 'article' : 'website'}"><meta property="og:site_name" content="Stockmix"><meta property="og:url" content="${url}">
 <meta property="og:title" content="${safe(title)}"><meta property="og:description" content="${safe(description)}">
 <meta property="og:image" content="${origin}/assets/${shareImage}"><meta property="og:image:width" content="${shareWidth}"><meta property="og:image:height" content="${shareHeight}"><meta property="og:image:alt" content="${safe(title)}">
-<meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/assets/stockmix.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/site.css">
+<meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/assets/stockmix.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/${cssFilename}">
 <script type="application/ld+json">${JSON.stringify(schema)}</script>${script}</head><body><a class="skip" href="#main">Skip to content</a>${header(path)}${body}${footer}</body></html>`;
 }
 const questions = items => items.map(([q,a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('');
@@ -95,6 +98,7 @@ const home = `<main id="main"><section class="hero wrap"><div class="pitch"><p c
 const app = { '@context':'https://schema.org','@type':'MobileApplication',name:'Stockmix',url:origin+'/',applicationCategory:'BusinessApplication',operatingSystem:'Android',downloadUrl:play,description:'Offline inventory tracking, barcode scanning, cash sales, and receipts for small shops.' };
 await mkdir(dist,{recursive:true});
 await cp(join(root,'assets'),join(dist,'assets'),{recursive:true});
+await writeFile(join(dist, 'assets', cssFilename), siteCss);
 await writeFile(join(dist,'app-ads.txt'),await readFile(join(root,'app-ads.txt')));
 await cp(join(root,'google008dde2ee4b7eb81.html'),join(dist,'google008dde2ee4b7eb81.html'));
 await writeFile(join(dist,'index.html'),documentPage('/','Stockmix | Offline Inventory & POS App for Small Shops','Track stock, scan barcodes, record sales and issue receipts from your Android phone. Stockmix is an offline inventory and point-of-sale app for small shops.',app,home,{script:'<script src="/assets/tour.js" defer></script>'}));
@@ -131,7 +135,7 @@ const pharmacyBody = `<main id="main" class="pharmacy-page">
   </div></nav>
   <div class="wrap section pharmacy-workflows">
     ${pharmacy.workflows.map(item => `<section class="workflow-row pharmacy-row" id="${item.id}">
-      <figure class="pharmacy-photo">${pharmacyPhoto(item.image,item.height,item.alt)}<figcaption>Illustrative product screen</figcaption></figure>
+      <figure class="pharmacy-photo">${pharmacyPhoto(item.image,item.height,item.alt)}</figure>
       <div class="workflow-copy">
         <p class="kicker">${icon(item.icon)}${item.label}</p>
         <h2>${item.title}</h2><p>${item.body}</p>
