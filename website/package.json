@@ -1,0 +1,5 @@
+{
+  "name": "stockmix-website",
+  "private": true,
+  "scripts": { "build": "node build.mjs" }
+}
