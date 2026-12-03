@@ -87,6 +87,7 @@ const app = { '@context':'https://schema.org','@type':'MobileApplication',name:'
 await mkdir(dist,{recursive:true});
 await cp(join(root,'assets'),join(dist,'assets'),{recursive:true});
 await writeFile(join(dist,'app-ads.txt'),await readFile(join(root,'app-ads.txt')));
+await cp(join(root,'google008dde2ee4b7eb81.html'),join(dist,'google008dde2ee4b7eb81.html'));
 await writeFile(join(dist,'index.html'),documentPage('/','Stockmix | Offline Inventory & POS App for Small Shops','Track stock, scan barcodes, record sales and issue receipts from your Android phone. Stockmix is an offline inventory and point-of-sale app for small shops.',app,home,{script:'<script src="/assets/tour.js" defer></script>'}));
 for (const g of guides) {
   const path = pathFor(g);
