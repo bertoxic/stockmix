@@ -41,10 +41,14 @@ function photo(name, alt, size, priority = false) {
 function documentPage(path, title, description, schema, body, { script = '', shareImage = 'social.jpg' } = {}) {
   const url = origin + path;
   const isHome = path === '/';
+  const googleVerification = isHome && indexable && origin === 'https://stockmix-website.vercel.app'
+    ? '<meta name="google-site-verification" content="z3RAMGRO_xPb12SepcWz2p8UFkY-ovyq_uJ1QXMzD4s">'
+    : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${safe(title)}</title><meta name="description" content="${safe(description)}"><meta name="theme-color" content="#f7f5ef">
 <meta name="robots" content="${indexable ? 'index,follow,max-image-preview:large' : 'noindex,follow'}"><link rel="canonical" href="${url}">
+${googleVerification}
 <meta property="og:type" content="${path === '/' ? 'website' : 'article'}"><meta property="og:site_name" content="Stockmix"><meta property="og:url" content="${url}">
 <meta property="og:title" content="${safe(title)}"><meta property="og:description" content="${safe(description)}">
 <meta property="og:image" content="${origin}/assets/${shareImage}"><meta property="og:image:width" content="${isHome ? 1200 : 1122}"><meta property="og:image:height" content="${isHome ? 630 : 935}"><meta property="og:image:alt" content="${safe(title)}">
