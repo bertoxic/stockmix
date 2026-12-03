@@ -152,6 +152,10 @@ footer {border-top:1px solid var(--line)}
 .pharmacy-row:nth-child(3) .pharmacy-photo {background:#d9dcc6}
 .pharmacy-row h2 {font-family:Georgia,serif;font-weight:400;font-size:clamp(2.3rem,3.8vw,3.75rem);line-height:1.05;letter-spacing:-.05em;margin:.85rem 0 1rem}
 .pharmacy-row .workflow-copy>p:not(.kicker) {font-size:1.06rem;margin-bottom:1.25rem}
+.pharmacy-demo {display:grid;grid-template-columns:.72fr 1.28fr;align-items:center;gap:clamp(1.3rem,4.5vw,4rem);padding:clamp(1.25rem,4.5vw,3.75rem);margin-bottom:clamp(3.75rem,6.5vw,6.2rem);border-radius:24px;background:var(--plum);color:var(--paper);scroll-margin-top:1.5rem}
+.pharmacy-demo h2 {font:400 clamp(2.15rem,3.65vw,3.65rem)/1.05 Georgia,serif;letter-spacing:-.045em;margin-bottom:.9rem}
+.pharmacy-demo p {max-width:27rem;color:#e5ded6}
+.pharmacy-demo video {display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--plum);border:1px solid #796d77;border-radius:14px}
 .pharmacy-page .faq h2 {margin-top:0}
 @media(max-width:799px) {
   .wrap {width:min(100% - 2.4rem,640px)}
@@ -187,6 +191,7 @@ footer {border-top:1px solid var(--line)}
   .pharmacy-nav .ribbon-item:nth-child(3) {border-left:1px solid #c9cab3}
   .pharmacy-row .workflow-copy {grid-row:1}
   .pharmacy-row .pharmacy-photo {height:clamp(20rem,100vw,27rem)}
+  .pharmacy-demo {grid-template-columns:1fr}
 }
 @media(max-width:540px) {
   .wrap {width:calc(100% - 2rem)}

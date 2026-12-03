@@ -126,7 +126,7 @@ const pharmacyBody = `<main id="main" class="pharmacy-page">
     <div class="pitch"><p class="kicker"><span class="barcode" aria-hidden="true"></span> Stockmix for pharmacies</p>
       <h1>Pharmacy stock<br>and <em>checkout.</em></h1>
       <p class="lede">Scan a package, record the sale, and see what’s left on the shelf. Stockmix gives independent pharmacies an offline inventory and cash checkout app for Android.</p>
-      <div class="actions">${button}<a class="text-link" href="#checkout">See how it works</a></div>
+      <div class="actions">${button}<a class="text-link" href="#pharmacy-demo">Watch the demo</a></div>
     </div>
     <figure class="pharmacy-scan">${pharmacyPhoto('scan', 525, 'Hands using Stockmix on an Android phone to scan the barcode on a medicine carton.', true)}</figure>
   </section>
@@ -143,6 +143,16 @@ const pharmacyBody = `<main id="main" class="pharmacy-page">
       </div>
     </section>`).join('')}
   </div>
+  <section class="wrap pharmacy-demo" id="pharmacy-demo" aria-labelledby="pharmacy-demo-heading">
+    <div class="pharmacy-demo-copy">
+      <h2 id="pharmacy-demo-heading">See Stockmix at the pharmacy counter.</h2>
+      <p>A 23-second look at scanning a product, sharing a receipt, and checking what needs reordering.</p>
+    </div>
+    <video controls playsinline preload="none" width="960" height="540" poster="/assets/pharmacy-promo-poster.webp" aria-label="Stockmix pharmacy demo">
+      <source src="/assets/pharmacy-promo.mp4" type="video/mp4">
+      <a href="/assets/pharmacy-promo.mp4">Open the pharmacy demo video</a>
+    </video>
+  </section>
   <section class="faq"><div class="wrap faq-grid"><h2>Pharmacy <em>FAQ.</em></h2><div class="questions">${questions(pharmacy.faqs)}</div></div></section>
   <section class="cta wrap"><div class="cta-panel"><div><p class="kicker">${icon('phone')} Stockmix for Android</p><h2>Try it at one counter.</h2></div>${button}</div></section>
 </main>`;
