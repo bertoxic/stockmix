@@ -1,7 +1,7 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { faqs, guides, play, shopTypes, workflows } from './content.mjs';
+import { faqs, guides, pharmacy, play, shopTypes, workflows } from './content.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const dist = join(root, 'dist');
@@ -28,7 +28,10 @@ function icon(name) {
 }
 const brand = '<a class="brand" href="/" aria-label="Stockmix home"><img src="/assets/stockmix.svg" width="38" height="38" alt="">Stockmix</a>';
 const button = '<a class="button" href="' + play + '">' + icon('play') + 'Get on Google Play</a>';
-const header = '<header><div class="wrap head">' + brand + '<nav aria-label="Main navigation"><a href="/#features">Features</a><a href="/#guides">Guides</a><a href="/#faq">FAQ</a></nav><a class="get" href="' + play + '">Get the app</a></div></header>';
+function header(path) {
+  const current = path === pharmacy.path ? ' aria-current="page"' : '';
+  return `<header><div class="wrap head">${brand}<nav aria-label="Main navigation"><a href="/#features">Features</a><a href="/#guides">Guides</a><a href="${pharmacy.path}"${current}>Pharmacies</a><a href="/#faq">FAQ</a></nav><a class="get" href="${play}">Get the app</a></div></header>`;
+}
 const footer = '<footer><div class="wrap foot">' + brand + '<span>Offline inventory &amp; POS for Android</span><a href="https://bertoxic.github.io/stockmix/">App privacy policy</a><a href="mailto:stockmix.help@gmail.com">Contact support</a></div></footer>';
 const pathFor = g => '/guides/' + g.slug + '/';
 const safe = s => s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
@@ -38,7 +41,12 @@ function photo(name, alt, size, priority = false) {
   const set = widths.map(w => '/assets/' + name + '-' + w + '.webp ' + w + 'w').join(', ');
   return '<img width="' + widths[0] + '" height="' + (card ? 291 : 400) + '" src="/assets/' + name + '-' + widths[0] + '.webp" srcset="' + set + '" sizes="' + size + '" alt="' + safe(alt) + '"' + (priority ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">';
 }
-function documentPage(path, title, description, schema, body, { script = '', shareImage = 'social.jpg' } = {}) {
+function documentPage(path, title, description, schema, body, {
+  script = '',
+  shareImage = 'social.jpg',
+  shareWidth = path === '/' ? 1200 : 1122,
+  shareHeight = path === '/' ? 630 : 935
+} = {}) {
   const url = origin + path;
   const isHome = path === '/';
   const googleVerification = isHome && indexable && origin === 'https://stockmix-website.vercel.app'
@@ -49,12 +57,13 @@ function documentPage(path, title, description, schema, body, { script = '', sha
 <title>${safe(title)}</title><meta name="description" content="${safe(description)}"><meta name="theme-color" content="#f7f5ef">
 <meta name="robots" content="${indexable ? 'index,follow,max-image-preview:large' : 'noindex,follow'}"><link rel="canonical" href="${url}">
 ${googleVerification}
-<meta property="og:type" content="${path === '/' ? 'website' : 'article'}"><meta property="og:site_name" content="Stockmix"><meta property="og:url" content="${url}">
+<meta property="og:type" content="${path.startsWith('/guides/') ? 'article' : 'website'}"><meta property="og:site_name" content="Stockmix"><meta property="og:url" content="${url}">
 <meta property="og:title" content="${safe(title)}"><meta property="og:description" content="${safe(description)}">
-<meta property="og:image" content="${origin}/assets/${shareImage}"><meta property="og:image:width" content="${isHome ? 1200 : 1122}"><meta property="og:image:height" content="${isHome ? 630 : 935}"><meta property="og:image:alt" content="${safe(title)}">
+<meta property="og:image" content="${origin}/assets/${shareImage}"><meta property="og:image:width" content="${shareWidth}"><meta property="og:image:height" content="${shareHeight}"><meta property="og:image:alt" content="${safe(title)}">
 <meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/assets/stockmix.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/site.css">
-<script type="application/ld+json">${JSON.stringify(schema)}</script>${script}</head><body><a class="skip" href="#main">Skip to content</a>${header}${body}${footer}</body></html>`;
+<script type="application/ld+json">${JSON.stringify(schema)}</script>${script}</head><body><a class="skip" href="#main">Skip to content</a>${header(path)}${body}${footer}</body></html>`;
 }
+const questions = items => items.map(([q,a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('');
 function cards(items) {
   return items.map(g => `<a class="card" href="${pathFor(g)}"><div class="card-image">${photo(g.photo,g.label + ' in the Stockmix app.', '(min-width: 880px) 360px, (min-width: 600px) 46vw, 94vw')}</div><div class="card-copy"><span class="category">${icon(g.icon)}${g.label}</span><h3>${g.title}</h3><p>${g.intro}</p><span class="read">Read guide</span></div></a>`).join('');
 }
@@ -79,9 +88,9 @@ const home = `<main id="main"><section class="hero wrap"><div class="pitch"><p c
 <figure class="tour" aria-label="Stockmix product photos">${tour}<span class="focus tl" aria-hidden="true"></span><span class="focus tr" aria-hidden="true"></span><figcaption><span class="caption-icon">${icon('scan')}</span><span aria-live="polite" id="tour-caption">${guides[0].caption}</span><div class="dots" aria-label="Choose a product photo" role="group" hidden>${controls}</div></figcaption></figure></section>
 <div class="ribbon"><div class="wrap ribbon-inner">${smallLabel('offline','Works offline')}${smallLabel('scan','Barcode scanning')}${smallLabel('receipt','Digital receipts')}${smallLabel('chart','Sales reports')}</div></div>
 <section id="features" class="section wrap"><div class="section-title"><p class="kicker"><i></i> Inside Stockmix</p><h2>From opening stock<br>to <em>closing time.</em></h2><p>Follow a product from the shelf to a receipt, then see where the day’s money went.</p></div><div class="workflow-list">${workflowRows}</div></section>
-<section class="shop-types"><div class="wrap"><h2>For shops that sell <em>in person.</em></h2><div class="shop-grid">${shopTypes.map(([name,copy])=>`<article><h3>${name}</h3><p>${copy}</p></article>`).join('')}</div></div></section>
+<section class="shop-types"><div class="wrap"><h2>For shops that sell <em>in person.</em></h2><div class="shop-grid">${shopTypes.map(([name,copy,href])=>`<article><h3>${href ? `<a href="${href}">${name}</a>` : name}</h3><p>${copy}</p></article>`).join('')}</div></div></section>
 <section id="guides" class="section wrap"><div class="section-title"><h2>Stockmix guides</h2><p>Set up inventory, run checkout, and review your daily sales with step-by-step instructions.</p></div><div class="cards">${cards(featuredGuides)}</div></section>
-<section id="faq" class="faq"><div class="wrap faq-grid"><div><p class="kicker"><i></i> Common questions</p><h2>Shopkeeper<br><em>FAQ.</em></h2></div><div class="questions">${faqs.map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')}</div></div></section>
+<section id="faq" class="faq"><div class="wrap faq-grid"><div><p class="kicker"><i></i> Common questions</p><h2>Shopkeeper<br><em>FAQ.</em></h2></div><div class="questions">${questions(faqs)}</div></div></section>
 <section class="cta wrap"><div class="cta-panel"><div><p class="kicker">${icon('phone')} Stockmix for Android</p><h2>Ready for your next sale?</h2></div>${button}</div></section></main>`;
 const app = { '@context':'https://schema.org','@type':'MobileApplication',name:'Stockmix',url:origin+'/',applicationCategory:'BusinessApplication',operatingSystem:'Android',downloadUrl:play,description:'Offline inventory tracking, barcode scanning, cash sales, and receipts for small shops.' };
 await mkdir(dist,{recursive:true});
@@ -101,7 +110,51 @@ for (const g of guides) {
   await mkdir(folder,{recursive:true});
   await writeFile(join(folder,'index.html'),documentPage(path,g.seo+' | Stockmix',g.description,schema,body,{shareImage}));
 }
-const urls = ['/',...guides.map(pathFor)];
+function pharmacyPhoto(name, height, alt, eager = false) {
+  const widths = eager ? [480, 768, 960] : [360, 640];
+  const file = width => `/assets/pharmacy-${name}-${width}.webp`;
+  const srcset = widths.map(width => `${file(width)} ${width}w`).join(', ');
+  const sizes = eager ? '(min-width: 1200px) 540px, (min-width: 800px) 46vw, 92vw' : '(min-width: 800px) 340px, 80vw';
+  return `<img src="${file(widths[0])}" srcset="${srcset}" sizes="${sizes}" width="${widths[0]}" height="${height}" alt="${safe(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+}
+const pharmacyBody = `<main id="main" class="pharmacy-page">
+  <section class="wrap hero pharmacy-hero">
+    <div class="pitch"><p class="kicker"><span class="barcode" aria-hidden="true"></span> Stockmix for pharmacies</p>
+      <h1>Pharmacy stock<br>and <em>checkout.</em></h1>
+      <p class="lede">Scan a package, record the sale, and see what’s left on the shelf. Stockmix gives independent pharmacies an offline inventory and cash checkout app for Android.</p>
+      <div class="actions">${button}<a class="text-link" href="#checkout">See how it works</a></div>
+    </div>
+    <figure class="pharmacy-scan">${pharmacyPhoto('scan', 525, 'Hands using Stockmix on an Android phone to scan the barcode on a medicine carton.', true)}</figure>
+  </section>
+  <nav class="ribbon" aria-label="Pharmacy workflows"><div class="wrap ribbon-inner pharmacy-nav">
+    ${pharmacy.workflows.map(item => `<a class="ribbon-item" href="#${item.id}">${icon(item.icon)}${item.label}</a>`).join('')}
+  </div></nav>
+  <div class="wrap section pharmacy-workflows">
+    ${pharmacy.workflows.map(item => `<section class="workflow-row pharmacy-row" id="${item.id}">
+      <figure class="pharmacy-photo">${pharmacyPhoto(item.image,item.height,item.alt)}<figcaption>Illustrative product screen</figcaption></figure>
+      <div class="workflow-copy">
+        <p class="kicker">${icon(item.icon)}${item.label}</p>
+        <h2>${item.title}</h2><p>${item.body}</p>
+        <a class="text-link" href="/guides/${item.guide}/">${item.link}</a>
+      </div>
+    </section>`).join('')}
+  </div>
+  <section class="faq"><div class="wrap faq-grid"><h2>Pharmacy <em>FAQ.</em></h2><div class="questions">${questions(pharmacy.faqs)}</div></div></section>
+  <section class="cta wrap"><div class="cta-panel"><div><p class="kicker">${icon('phone')} Stockmix for Android</p><h2>Try it at one counter.</h2></div>${button}</div></section>
+</main>`;
+const pharmacySchema = {
+  '@context': 'https://schema.org', '@type': 'WebPage', name: pharmacy.title,
+  description: pharmacy.description, url: origin + pharmacy.path,
+  about: { '@type': 'MobileApplication', name: 'Stockmix', operatingSystem: 'Android', url: origin + '/', downloadUrl: play }
+};
+const pharmacyFolder = join(dist, 'pharmacy');
+await mkdir(pharmacyFolder, { recursive: true });
+await writeFile(join(pharmacyFolder, 'index.html'), documentPage(
+  pharmacy.path, pharmacy.title, pharmacy.description, pharmacySchema, pharmacyBody,
+  { shareImage: 'pharmacy-social.jpg', shareWidth: 1280, shareHeight: 720 }
+));
+
+const urls = ['/',pharmacy.path,...guides.map(pathFor)];
 await writeFile(join(dist,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(p=>'<url><loc>'+origin+p+'</loc></url>').join('')+'</urlset>\n');
 await writeFile(join(dist,'robots.txt'),'User-agent: *\n'+(indexable?'Allow: /\nSitemap: '+origin+'/sitemap.xml':'Disallow: /')+'\n');
 console.log('Built '+urls.length+' static pages for '+origin+' ('+(indexable?'indexable':'noindex')+').');

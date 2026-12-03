@@ -1,6 +1,6 @@
 # Stockmix website
 
-The marketing site builds the homepage and five static product guides with Node.js and has no package dependencies. The homepage, guides, navigation, download links, and FAQ work with JavaScript disabled. A small optional script switches the homepage photos.
+The marketing site builds the homepage, pharmacy page, and five static product guides with Node.js and has no package dependencies. The homepage, pharmacy page, guides, navigation, download links, and FAQ work with JavaScript disabled. A small optional script switches the homepage photos.
 
 ## Deploy on Vercel
 

@@ -97,8 +97,43 @@ export const workflows = [
 export const shopTypes = [
   ['Groceries and mini-marts', 'Scan packaged goods, sell by the piece or pack, and check which products are due for a restock.'],
   ['Market stalls and pop-ups', 'Record sales and issue receipts from your phone when the venue’s internet is unreliable.'],
-  ['Boutiques and specialty shops', 'Use categories and product photos to find similar items, then export sales records for your books.']
+  ['Boutiques and specialty shops', 'Use categories and product photos to find similar items, then export sales records for your books.'],
+  ['Independent pharmacies', 'Scan packaged products, check what’s left on the shelf, and prepare a reorder list.', '/pharmacy/']
 ];
+
+export const pharmacy = {
+  path: '/pharmacy/',
+  title: 'Pharmacy Inventory & Offline POS for Android | Stockmix',
+  description: 'Use Stockmix to scan pharmacy product barcodes, ring up cash sales offline, track pack counts, and build a reorder list from your Android phone.',
+  workflows: [
+    {
+      id: 'checkout', label: 'Checkout', icon: 'receipt', image: 'receipt', height: 537,
+      alt: 'A Stockmix demo pharmacy receipt for saline spray and adhesive bandages.',
+      title: 'Scan a pack. Finish the sale.',
+      body: 'Use the phone camera to scan a product barcode or search your catalog by name. Confirm the item and quantity, enter cash received to calculate change, and share the itemized receipt. Completing the sale deducts the sold units from your stock count, even when you’re offline.',
+      guide: 'offline-point-of-sale', link: 'See how offline checkout works'
+    },
+    {
+      id: 'stock', label: 'Stock counts', icon: 'box', image: 'dashboard', height: 640,
+      alt: 'The Stockmix dashboard showing sample sales, stock totals and pharmacy items due for restocking.',
+      title: 'Check what’s on the shelf.',
+      body: 'Use a separate entry for each product or pack size your team sells. Add a photo to distinguish similar packaging and set the unit you count. When you do a shelf count, compare what you find with the recorded balance and review any differences before posting adjustments.',
+      guide: 'inventory-tracking', link: 'Explore inventory tracking'
+    },
+    {
+      id: 'reordering', label: 'Reordering', icon: 'chart', image: 'reorder', height: 568,
+      alt: 'The Stockmix shopping list showing saline spray and adhesive bandages running low.',
+      title: 'Build a reorder list before you run out.',
+      body: 'Set a reorder point for essentials such as saline spray and bandages. Review which products are low, adjust the suggested quantities to match supplier pack sizes, and share the list. When a delivery arrives, record the quantity you actually receive.',
+      guide: 'low-stock-and-reordering', link: 'See how reorder lists work'
+    }
+  ],
+  faqs: [
+    ['Can checkout work without internet?', 'Yes. Once you’ve installed Stockmix, you can scan products, record cash sales, and open receipts offline. Your inventory and sales records are stored on your device.'],
+    ['Can I track boxes and individual retail packs?', 'Yes. Choose the unit you count, then enter how many of those units are in a larger pack. For example, you can track bandage packs individually and record that a supplier case contains 12 packs.'],
+    ['Can I review sales at closing time?', 'Use the dashboard for an overview and Records to find sales by date. Export stock or day records as CSV for a spreadsheet, or create a full backup to restore on another device.']
+  ]
+};
 
 export const faqs = [
   ['Can I use Stockmix without internet?', 'Yes. Once the app is installed, you can scan products, record sales, check stock, and review receipts offline. Your store records are saved on your device.'],
